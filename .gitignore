@@ -1,0 +1,17 @@
+# 講義資料・派生物（著作権のため公開リポに含めない）
+*.pdf
+lecture3.txt
+pages/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node / build artifacts (将来のため)
+node_modules/
+dist/
+build/
+.env
+.env.local
