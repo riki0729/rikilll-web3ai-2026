@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0e1116" />
+<title>一歩目タイマー</title>
+<style>
+  :root{
+    --bg:#0e1116; --bg2:#161b22; --card:#1b222c;
+    --fg:#e7edf3; --muted:#8b96a5; --line:#26303c;
+    --accent:#4ade80; --accent2:#22c55e; --warn:#fbbf24; --danger:#f87171;
+    --radius:20px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;
+    display:flex; justify-content:center;
+    padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));
+  }
+  .app{width:100%; max-width:440px; display:flex; flex-direction:column; gap:18px}
+
+  header{display:flex; align-items:center; justify-content:space-between; padding-top:6px}
+  .brand{display:flex; align-items:center; gap:8px; font-weight:800; letter-spacing:.02em}
+  .brand .dot{width:11px;height:11px;border-radius:50%;background:var(--accent);box-shadow:0 0 14px var(--accent)}
+  .tag{font-size:12px;color:var(--muted)}
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:22px}
+
+  /* HOME */
+  .hero{display:flex; flex-direction:column; align-items:center; gap:6px; text-align:center; padding:30px 22px}
+  .hero h1{font-size:19px; margin:0; font-weight:800}
+  .hero p{margin:0; color:var(--muted); font-size:13px; line-height:1.7}
+  .startBtn{
+    margin-top:12px; width:190px; height:190px; border-radius:50%; border:none; cursor:pointer;
+    background:radial-gradient(circle at 50% 35%,#2ee06a,#16a34a);
+    color:#05210f; font-weight:900; font-size:20px; letter-spacing:.02em;
+    box-shadow:0 0 0 8px rgba(74,222,128,.10),0 18px 40px -12px rgba(34,197,94,.7);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+    transition:transform .08s ease, box-shadow .2s ease;
+  }
+  .startBtn small{font-size:12px; font-weight:700; opacity:.7}
+  .startBtn:active{transform:scale(.96)}
+
+  /* streak */
+  .streakRow{display:flex; gap:12px}
+  .stat{flex:1; text-align:center}
+  .stat .n{font-size:26px; font-weight:900; color:var(--accent)}
+  .stat .l{font-size:11px; color:var(--muted); margin-top:2px}
+  .cal{margin-top:16px}
+  .calHead{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px}
+  .calHead b{font-size:13px}
+  .grid{display:grid; grid-template-columns:repeat(7,1fr); gap:6px}
+  .dow{font-size:10px; color:var(--muted); text-align:center; padding-bottom:2px}
+  .day{aspect-ratio:1; border-radius:8px; background:var(--bg2); display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--muted); position:relative}
+  .day.empty{background:transparent}
+  .day.done{background:linear-gradient(180deg,#22c55e,#15803d); color:#04240f; font-weight:800}
+  .day.today{outline:2px solid var(--accent)}
+  .day.paused::after{content:""; position:absolute; bottom:3px; width:4px;height:4px;border-radius:50%;background:var(--warn)}
+
+  /* FOCUS */
+  .focus{position:fixed; inset:0; background:linear-gradient(180deg,#0b0f14,#0e1116); z-index:20; display:none; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px}
+  .focus.on{display:flex}
+  .seal{font-size:13px; color:var(--muted); letter-spacing:.25em}
+  .ring{position:relative; width:260px; height:260px}
+  .ring svg{transform:rotate(-90deg)}
+  .time{position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center}
+  .time .t{font-size:56px; font-weight:900; font-variant-numeric:tabular-nums; letter-spacing:.02em}
+  .time .phase{font-size:12px; color:var(--muted); margin-top:2px}
+  .focusMsg{color:var(--muted); font-size:13px; text-align:center; min-height:20px; line-height:1.6}
+  .quit{background:none; border:1px solid var(--line); color:var(--muted); padding:10px 18px; border-radius:999px; font-size:13px; cursor:pointer}
+  .quit:active{background:var(--bg2)}
+
+  /* modal */
+  .modal{position:fixed; inset:0; background:rgba(6,9,13,.72); backdrop-filter:blur(4px); z-index:30; display:none; align-items:center; justify-content:center; padding:24px}
+  .modal.on{display:flex}
+  .sheet{background:var(--card); border:1px solid var(--line); border-radius:24px; padding:26px 22px; width:100%; max-width:360px; text-align:center; animation:pop .18s ease}
+  @keyframes pop{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+  .sheet h2{margin:0 0 6px; font-size:20px}
+  .sheet p{margin:0 0 18px; color:var(--muted); font-size:13px; line-height:1.7}
+  .btnCol{display:flex; flex-direction:column; gap:10px}
+  .btn{border:none; border-radius:14px; padding:15px; font-size:15px; font-weight:800; cursor:pointer}
+  .btn.primary{background:linear-gradient(180deg,#2ee06a,#16a34a); color:#04210f}
+  .btn.ghost{background:var(--bg2); color:var(--fg); border:1px solid var(--line)}
+  .btn:active{transform:scale(.98)}
+
+  footer{text-align:center; color:var(--muted); font-size:11px; line-height:1.7; margin-top:2px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><span class="dot"></span>一歩目タイマー</div>
+    <span class="tag">やる気ではなく、摩擦を削る</span>
+  </header>
+
+  <!-- HOME -->
+  <section class="card hero" id="home">
+    <h1>「3分だけ」始める</h1>
+    <p>机に向かう前の一歩目だけを潰すアプリ。<br>意志力はいらない。3分終わったら続けるか選ぶだけ。</p>
+    <button class="startBtn" id="startBtn">3分だけ<small>タップで即スタート</small></button>
+  </section>
+
+  <!-- STREAK -->
+  <section class="card">
+    <div class="streakRow">
+      <div class="stat"><div class="n" id="streakN">0</div><div class="l">連続日数</div></div>
+      <div class="stat"><div class="n" id="totalN">0</div><div class="l">始めた日数</div></div>
+      <div class="stat"><div class="n" id="monthN">0</div><div class="l">今月</div></div>
+    </div>
+    <div class="cal">
+      <div class="calHead"><b id="calTitle"></b><span class="tag">🟩 始めた日 ・ 🟡 中断</span></div>
+      <div class="grid" id="dow"></div>
+      <div class="grid" id="days"></div>
+    </div>
+  </section>
+
+  <footer>
+    量より頻度を称える設計。<br>「始めた」事実だけで今日は勝ち。
+  </footer>
+</div>
+
+<!-- FOCUS SCREEN -->
+<div class="focus" id="focus">
+  <div class="seal" id="sealTxt">封 印 中</div>
+  <div class="ring">
+    <svg width="260" height="260" viewBox="0 0 260 260">
+      <circle cx="130" cy="130" r="118" fill="none" stroke="#1f2833" stroke-width="12"/>
+      <circle id="prog" cx="130" cy="130" r="118" fill="none" stroke="#4ade80" stroke-width="12"
+        stroke-linecap="round" stroke-dasharray="741.4" stroke-dashoffset="0" style="transition:stroke-dashoffset .3s linear"/>
+    </svg>
+    <div class="time">
+      <div class="t" id="timeTxt">3:00</div>
+      <div class="phase" id="phaseTxt">一歩目タイム</div>
+    </div>
+  </div>
+  <div class="focusMsg" id="focusMsg">スマホは置いて。3分だけ、目の前のことに。</div>
+  <button class="quit" id="quitBtn">やめる（中断）</button>
+</div>
+
+<!-- FINISH MODAL -->
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h2 id="mTitle">3分クリア 🎉</h2>
+    <p id="mText">せっかく始まった勢い、もう少しだけ乗る？</p>
+    <div class="btnCol">
+      <button class="btn primary" id="contBtn">続ける（+25分）</button>
+      <button class="btn ghost" id="doneBtn">やめる（ここで満足）</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY="ippome.v1";
+const FOCUS_SEC=180, EXTEND_SEC=1500;
+const $=s=>document.querySelector(s);
+
+let log=load();           // { "2026-07-15": "done" | "paused" }
+let timer=null, remain=0, total=0, leftAt=0, distractions=0;
+
+function load(){ try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return {}} }
+function save(){ localStorage.setItem(KEY,JSON.stringify(log)); }
+function todayKey(d=new Date()){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+
+/* ---- render streak + calendar ---- */
+function render(){
+  const keys=Object.keys(log).sort();
+  const done=keys.filter(k=>log[k]==="done"||log[k]==="paused");
+  $("#totalN").textContent=done.length;
+
+  const now=new Date();
+  const ym=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");
+  $("#monthN").textContent=done.filter(k=>k.startsWith(ym)).length;
+  $("#streakN").textContent=calcStreak();
+
+  $("#calTitle").textContent=`${now.getFullYear()}年 ${now.getMonth()+1}月`;
+  const dow=$("#dow"); dow.innerHTML="";
+  ["日","月","火","水","木","金","土"].forEach(d=>{const e=document.createElement("div");e.className="dow";e.textContent=d;dow.appendChild(e);});
+
+  const days=$("#days"); days.innerHTML="";
+  const first=new Date(now.getFullYear(),now.getMonth(),1);
+  const daysIn=new Date(now.getFullYear(),now.getMonth()+1,0).getDate();
+  for(let i=0;i<first.getDay();i++){const e=document.createElement("div");e.className="day empty";days.appendChild(e);}
+  for(let d=1;d<=daysIn;d++){
+    const k=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const e=document.createElement("div"); e.className="day"; e.textContent=d;
+    if(log[k]==="done") e.classList.add("done");
+    if(log[k]==="paused") e.classList.add("done","paused");
+    if(k===todayKey()) e.classList.add("today");
+    days.appendChild(e);
+  }
+}
+function calcStreak(){
+  let s=0; const d=new Date();
+  while(log[todayKey(d)]){ s++; d.setDate(d.getDate()-1); }
+  return s;
+}
+
+/* ---- timer ---- */
+function fmt(sec){ return Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0"); }
+function setRing(){
+  const C=2*Math.PI*118;
+  $("#prog").setAttribute("stroke-dasharray",C);
+  $("#prog").style.strokeDashoffset = C*(1-remain/total);
+}
+function startFocus(sec,phase){
+  total=sec; remain=sec; distractions=0;
+  $("#phaseTxt").textContent=phase;
+  $("#sealTxt").textContent = phase==="一歩目タイム" ? "封 印 中" : "集 中 中";
+  $("#focusMsg").textContent="スマホは置いて。目の前のことに。";
+  $("#timeTxt").textContent=fmt(remain);
+  setRing();
+  $("#focus").classList.add("on");
+  clearInterval(timer);
+  timer=setInterval(tick,1000);
+}
+function tick(){
+  remain--;
+  $("#timeTxt").textContent=fmt(Math.max(remain,0));
+  setRing();
+  if(remain<=0){ clearInterval(timer); onFinish(); }
+}
+function onFinish(){
+  chime();
+  $("#focus").classList.remove("on");
+  const isFirst = total===FOCUS_SEC;
+  $("#mTitle").textContent = isFirst ? "3分クリア 🎉" : "25分やりきった 🔥";
+  $("#mText").textContent  = isFirst ? "せっかく始まった勢い、もう少しだけ乗る？" : "十分すぎる。今日はしっかり勝った。";
+  $("#contBtn").style.display = isFirst ? "block" : "none";
+  markToday("done");
+  $("#modal").classList.add("on");
+}
+function quit(){
+  clearInterval(timer);
+  $("#focus").classList.remove("on");
+  markToday("paused");     // 中断もログに残す（責めない）
+  render();
+}
+function markToday(state){
+  const k=todayKey();
+  if(log[k]!=="done") log[k]=state;   // done は paused に上書きしない
+  save();
+}
+
+/* leaving screen = 誘惑に逃げた合図（封印はできないので記録して促す） */
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden && $("#focus").classList.contains("on")){
+    distractions++; leftAt=Date.now();
+  }else if(!document.hidden && leftAt){
+    $("#focusMsg").textContent="おかえり。逃げても大丈夫、また置いて3分。";
+    leftAt=0;
+  }
+});
+
+/* tiny chime via WebAudio */
+function chime(){
+  try{
+    const a=new (window.AudioContext||window.webkitAudioContext)();
+    [0,.16,.32].forEach((t,i)=>{
+      const o=a.createOscillator(),g=a.createGain();
+      o.frequency.value=[660,880,1046][i]; o.connect(g); g.connect(a.destination);
+      g.gain.setValueAtTime(.0001,a.currentTime+t);
+      g.gain.exponentialRampToValueAtTime(.25,a.currentTime+t+.02);
+      g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t+.5);
+      o.start(a.currentTime+t); o.stop(a.currentTime+t+.5);
+    });
+  }catch(e){}
+}
+
+/* events */
+$("#startBtn").onclick=()=>startFocus(FOCUS_SEC,"一歩目タイム");
+$("#quitBtn").onclick=quit;
+$("#contBtn").onclick=()=>{ $("#modal").classList.remove("on"); startFocus(EXTEND_SEC,"集中タイム"); };
+$("#doneBtn").onclick=()=>{ $("#modal").classList.remove("on"); render(); };
+
+render();
+</script>
+</body>
+</html>
